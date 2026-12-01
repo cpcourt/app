@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CP Court – Gestion du club</title>
+<meta name="theme-color" content="#1b2d6b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CP Court">
+<style>
+  html,body{margin:0;height:100%;background:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#141b33}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;text-align:center}
+  img{width:150px;height:auto}
+  h1{font-size:20px;margin:0;color:#1b2d6b}
+  p{margin:0;color:#5f6880}
+  .btn{display:inline-block;padding:14px 22px;border-radius:12px;background:#1b2d6b;color:#fff;text-decoration:none;font-weight:600;border:0;font-size:16px;cursor:pointer}
+  .btn.sec{background:#fff;color:#1b2d6b;border:1px solid #d5dbe8}
+  .bar{height:4px;width:160px;border-radius:9px;background:#e6eaf3;overflow:hidden}
+  .bar i{display:block;height:100%;width:40%;background:#f2b705;animation:a 1s ease-in-out infinite alternate}
+  @keyframes a{from{margin-left:0}to{margin-left:60%}}
+  #install{display:none}
+  small{color:#8a93a8;max-width:340px}
+</style>
+</head>
+<body>
+<main>
+  <img src="icons/icon-512.png" alt="CP Court">
+  <h1>CP Court – Gestion du club</h1>
+  <div class="bar" id="bar"><i></i></div>
+  <p id="msg">Ouverture de l'app…</p>
+  <a class="btn" id="ouvrir" href="#">Ouvrir l'app</a>
+  <button class="btn sec" id="install">Installer sur cet appareil</button>
+  <small id="aide"></small>
+</main>
+<script>
+  // ▼▼▼ Adresse de l'app (déploiement Apps Script, se termine par /exec) ▼▼▼
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbzOQeuJCTItaTO0tv4NmclQYyctIBlNBGg1PPJw0-TBVjGv2f5ek1dDNwRTmeaSgW1W/exec';
+  // ▲▲▲
+
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  document.getElementById('ouvrir').href = APP_URL;
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  // Proposition d'installation (Chrome / Edge / Android)
+  var promptEvt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); promptEvt = e;
+    document.getElementById('install').style.display = 'inline-block';
+  });
+  document.getElementById('install').onclick = function () {
+    if (!promptEvt) return;
+    promptEvt.prompt();
+    promptEvt.userChoice.then(function () { promptEvt = null; document.getElementById('install').style.display = 'none'; });
+  };
+
+  if (standalone) {
+    // Lancé depuis l'icône installée : on ouvre directement l'app
+    setTimeout(function () { location.replace(APP_URL); }, 300);
+  } else {
+    // Ouvert dans le navigateur : on laisse le choix d'installer ou d'ouvrir
+    document.getElementById('bar').style.display = 'none';
+    document.getElementById('msg').textContent = "Installez l'app pour l'avoir sur votre écran d'accueil, ou ouvrez-la directement.";
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    document.getElementById('aide').textContent = ios
+      ? "Sur iPhone : touchez Partager puis « Sur l'écran d'accueil »."
+      : "Si le bouton « Installer » n'apparaît pas : menu ⋮ du navigateur → « Installer l'application » ou « Ajouter à l'écran d'accueil ».";
+  }
+</script>
+</body>
+</html>
