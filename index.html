@@ -35,7 +35,10 @@
   <h1>CP Court – Gestion du club</h1>
   <div class="bar" id="bar"><i></i></div>
   <p id="msg">Ouverture de l'app…</p>
-  <button class="btn" id="ouvrir">Ouvrir l'app</button>
+  <div id="choix" style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:320px">
+    <button class="btn" id="viaGoogle">Se connecter avec Google</button>
+    <button class="btn sec" id="viaMdp">Se connecter avec mon identifiant</button>
+  </div>
   <button class="btn sec cache" id="install">Installer sur cet appareil</button>
   <small id="aide"></small>
 </div>
@@ -49,16 +52,23 @@
   <button class="btn sec" onclick="location.reload()">2. Revenir et réessayer</button>
   <small>Si cela ne fonctionne toujours pas (par exemple sur iPhone), utilisez « Ouvrir dans le navigateur » : l'app s'ouvrira avec la barre d'adresse.</small>
   <a class="btn sec" id="navigateur" rel="noopener">Ouvrir dans le navigateur</a>
+  <button class="btn sec" onclick="changerMode()">Se connecter avec mon identifiant à la place</button>
 </div>
 
 <script>
-  // ▼▼▼ Adresse de l'app (déploiement Apps Script, se termine par /exec) ▼▼▼
-  var APP_URL = 'https://script.google.com/macros/s/AKfycbzOQeuJCTItaTO0tv4NmclQYyctIBlNBGg1PPJw0-TBVjGv2f5ek1dDNwRTmeaSgW1W/exec';
+  // ▼▼▼ Adresses Apps Script (se terminent par /exec) ▼▼▼
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbzOQeuJCTItaTO0tv4NmclQYyctIBlNBGg1PPJw0-TBVjGv2f5ek1dDNwRTmeaSgW1W/exec';   // connexion Google
+  var PUBLIC_URL = 'https://script.google.com/macros/s/AKfycbz4TJD0GPPplBGCU8MgefD8Cl7QpvxpHSHiLgidpdZtq_kjuIL9AmQ6f3cndW1i6Ix8/exec';   // adresse publique (Réglages → Inscriptions en ligne) : connexion par identifiant
   // ▲▲▲
-  var DELAI = 25000;   // au-delà, on propose la connexion
+  var DELAI = 25000;   // au-delà, on propose la connexion Google
+  var GOOGLE_ORIG = /^https:\/\/([a-z0-9-]+\.)*(google\.com|googleusercontent\.com)$/;
 
   function $(id) { return document.getElementById(id); }
+  function lire(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function ecrire(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
   var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var mdpDispo = /^https:\/\/script\.google\.com\/.+\/exec$/.test(PUBLIC_URL);
+  if (!mdpDispo) $('viaMdp').classList.add('cache');
   $('seConnecter').href = APP_URL;
   $('navigateur').href = APP_URL;
 
@@ -75,32 +85,53 @@
     promptEvt.userChoice.then(function () { promptEvt = null; $('install').classList.add('cache'); });
   };
 
-  // L'app (Apps Script) prévient le lanceur quand elle est chargée
+  // Messages de l'app : prête / changer de mode / session (comptes sans Google : la session est gardée ici, plus fiable sur iPhone)
   var pret = false, minuteur = null;
   window.addEventListener('message', function (e) {
-    if (!e.data || !e.data.cpcourt) return;
-    if (!/^https:\/\/([a-z0-9-]+\.)*(google\.com|googleusercontent\.com)$/.test(e.origin)) return;
+    var d = e.data;
+    if (!d || !d.cpcourt || !GOOGLE_ORIG.test(e.origin)) return;
+    if (d.cpcourt === 'jeton?') { e.source.postMessage({ cpcourt: 'jeton', jeton: lire('cpcourt_jeton') }, e.origin); return; }
+    if (d.cpcourt === 'jeton') { ecrire('cpcourt_jeton', /^[0-9a-f]{64}$/.test(d.jeton || '') ? d.jeton : ''); return; }
+    if (d.cpcourt === 'choix') { changerMode(); return; }
     pret = true; clearTimeout(minuteur);
     $('accueil').classList.add('cache'); $('connexion').classList.add('cache');
   });
 
-  function lancer() {
-    $('bar').classList.remove('cache'); $('ouvrir').classList.add('cache');
+  function lancer(mode) {
+    if (mode === 'mdp' && !mdpDispo) mode = 'google';
+    ecrire('cpcourt_mode', mode);
+    pret = false; clearTimeout(minuteur);
+    $('accueil').classList.remove('cache'); $('connexion').classList.add('cache');
+    $('bar').classList.remove('cache'); $('choix').classList.add('cache'); $('install').classList.add('cache'); $('aide').textContent = '';
     $('msg').textContent = "Ouverture de l'app…";
-    var f = $('app'); f.style.display = 'block'; f.src = APP_URL;
+    var f = $('app'); f.style.display = 'block'; f.src = mode === 'mdp' ? PUBLIC_URL : APP_URL;
     $('accueil').style.background = '#fff';
     minuteur = setTimeout(function () {
       if (pret) return;
-      $('accueil').classList.add('cache'); $('connexion').classList.remove('cache');
+      $('accueil').classList.add('cache');
+      if (mode === 'google') $('connexion').classList.remove('cache');
+      else { $('accueil').classList.remove('cache'); $('bar').classList.add('cache'); $('msg').textContent = "L'app ne répond pas. Vérifiez votre connexion internet."; $('choix').classList.remove('cache'); }
     }, DELAI);
   }
-  $('ouvrir').onclick = lancer;
+  function changerMode() {
+    ecrire('cpcourt_mode', '');
+    clearTimeout(minuteur); pret = false;
+    var f = $('app'); f.style.display = 'none'; f.src = 'about:blank';
+    $('connexion').classList.add('cache'); $('accueil').classList.remove('cache');
+    $('bar').classList.add('cache'); $('choix').classList.remove('cache');
+    $('msg').textContent = 'Comment voulez-vous vous connecter ?'; $('aide').textContent = '';
+  }
+  $('viaGoogle').onclick = function () { lancer('google'); };
+  $('viaMdp').onclick = function () { lancer('mdp'); };
 
-  if (standalone) {
-    lancer();                                   // lancé depuis l'icône : on ouvre directement
+  var mode = lire('cpcourt_mode');
+  if (standalone && mode) {
+    lancer(mode);                               // lancé depuis l'icône avec un mode déjà choisi : on ouvre directement
+  } else if (standalone) {
+    changerMode();
   } else {
     $('bar').classList.add('cache');
-    $('msg').textContent = "Installez l'app pour l'avoir sur votre écran d'accueil, ou ouvrez-la directement.";
+    $('msg').textContent = "Installez l'app pour l'avoir sur votre écran d'accueil, ou connectez-vous directement.";
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     $('aide').textContent = ios
       ? "Sur iPhone : touchez Partager puis « Sur l'écran d'accueil »."
