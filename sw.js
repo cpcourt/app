@@ -1,5 +1,5 @@
 // Service worker minimal : garde la page de lancement et les icônes disponibles hors ligne.
-const CACHE = 'cp-court-v1';
+const CACHE = 'cp-court-v2';
 const FICHIERS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
