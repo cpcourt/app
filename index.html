@@ -38,6 +38,7 @@
   <div id="choix" style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:320px">
     <button class="btn" id="viaGoogle">Se connecter avec Google</button>
     <button class="btn sec" id="viaMdp">Se connecter avec mon identifiant</button>
+    <a class="btn sec cache" id="logoutGoogle" href="https://accounts.google.com/Logout" rel="noopener" style="font-size:14px">Se déconnecter aussi de Google</a>
   </div>
   <button class="btn sec cache" id="install">Installer sur cet appareil</button>
   <small id="aide"></small>
@@ -93,6 +94,11 @@
     if (d.cpcourt === 'jeton?') { e.source.postMessage({ cpcourt: 'jeton', jeton: lire('cpcourt_jeton') }, e.origin); return; }
     if (d.cpcourt === 'jeton') { ecrire('cpcourt_jeton', /^[0-9a-f]{64}$/.test(d.jeton || '') ? d.jeton : ''); return; }
     if (d.cpcourt === 'choix') { changerMode(); return; }
+    if (d.cpcourt === 'deconnexion') {          // déconnexion depuis l'app (compte Google)
+      ecrire('cpcourt_jeton', ''); changerMode();
+      $('msg').textContent = 'Vous êtes déconnecté de l\u2019app. Pour qu\u2019une autre personne utilise cet appareil, déconnectez-vous aussi de Google.';
+      $('logoutGoogle').classList.remove('cache'); return;
+    }
     pret = true; clearTimeout(minuteur);
     $('accueil').classList.add('cache'); $('connexion').classList.add('cache');
   });
@@ -119,7 +125,7 @@
     var f = $('app'); f.style.display = 'none'; f.src = 'about:blank';
     $('connexion').classList.add('cache'); $('accueil').classList.remove('cache');
     $('bar').classList.add('cache'); $('choix').classList.remove('cache');
-    $('msg').textContent = 'Comment voulez-vous vous connecter ?'; $('aide').textContent = '';
+    $('msg').textContent = 'Comment voulez-vous vous connecter ?'; $('aide').textContent = ''; $('logoutGoogle').classList.add('cache');
   }
   $('viaGoogle').onclick = function () { lancer('google'); };
   $('viaMdp').onclick = function () { lancer('mdp'); };
